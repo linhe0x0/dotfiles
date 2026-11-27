@@ -168,91 +168,62 @@ screenon() {
 
 # Git worktree workflow
 #
-# Worktrees live in a sibling directory of the main worktree, named
-# "<repo>-worktree". A branch's "/" becomes "-" in its directory name:
-#   repo:  ~/Sites/github.com/acme/api              (main worktree)
-#   work:  ~/Sites/github.com/acme/api-worktree/feat-login
+# Worktrees live in sibling directories of the main worktree, named
+# "<repo>-worktree-<branch>". A branch's "/" becomes "-" in the name:
+#   repo:  ~/Sites/github.com/acme/api                     (main worktree)
+#   work:  ~/Sites/github.com/acme/api-worktree-feat-login
 #
-# Aliases: gwf gwl gwa gwn gwr gwd gwp (see aliases.sh)
+# Aliases: gwf gwl gwc gwd gwp (see aliases.sh)
 git_worktree_main() {
   git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | head -n 1
 }
 
-# Add a worktree and cd into it. Shared by gwa and gwn:
-#   git_worktree_add <branch>     check out an existing branch
-#   git_worktree_add -b <branch>  create the branch, then its worktree
-git_worktree_add() {
-  local create=false
-  if [[ "$1" == "-b" ]]; then
-    create=true
-    shift
-  fi
-  if (($# != 1)); then
-    echo "Usage: gwa <branch> | gwn <branch>" >&2
-    return 1
-  fi
-
-  local branch="$1"
-  if [[ "$create" == true ]] && git show-ref --verify --quiet "refs/heads/$branch"; then
-    echo "✗ Branch '$branch' already exists (use gwa to check it out)" >&2
-    return 1
-  fi
-  if [[ "$create" == false ]] && ! git show-ref --verify --quiet "refs/heads/$branch"; then
-    echo "✗ Branch '$branch' not found (use gwn to create it)" >&2
-    return 1
-  fi
-
-  # Never name a local 'path': in zsh it shadows the tied PATH array.
-  local main parent dir
-  main=$(git_worktree_main) || return 1
-  parent="$(dirname "$main")/${main##*/}-worktree"
-  dir="$parent/${branch//\//-}"
-  mkdir -p "$parent"
-
-  if [[ "$create" == true ]]; then
-    git worktree add -b "$branch" "$dir" || return 1
-  else
-    git worktree add "$dir" "$branch" || return 1
-  fi
-  cd "$dir" && echo "→ $dir"
-}
-
-# Remove a worktree. Without arguments, pick one with fzf (the main
-# worktree is excluded). Dirty worktrees are refused by git; pass a path
-# and --force yourself if you really want to discard them.
-git_worktree_remove() {
-  if (($# == 0)); then
-    local main sel list
-    main=$(git_worktree_main) || return 1
-    list=$(git worktree list | awk -v main="$main" '$1 != main')
-    if [[ -z "$list" ]]; then
-      echo "No linked worktrees"
-      return 0
-    fi
-    sel=$(fzf --tmux center --border-label=" git worktree " --style full \
-      --preview="git -C {1} status -sb" \
-      --header="enter = remove, esc = cancel" <<<"$list") || return 0
-    [[ -n "$sel" ]] || return 0
-    set -- "${sel%% *}"
-  fi
-  git worktree remove "$@" && echo "→ Removed $*"
-}
-
-# Finish the work in a linked worktree: fast-forward the branch checked out
-# in the main worktree to the worktree's branch, then remove the worktree,
-# delete the branch, and cd back to the main worktree. Nothing is pushed.
-#   git_worktree_finish            finish the current worktree, or pick one
-#                                  with fzf when run from the main worktree
-#   git_worktree_finish <path>     finish the worktree at that path
-# A dirty worktree is refused (ignored files don't count). If the branch has
-# diverged from the main worktree's branch, the merge is refused and nothing
-# is cleaned up; rebase the worktree branch yourself.
-git_worktree_finish() {
+# Create a worktree for a branch and cd into it. The branch is created first
+# when it does not exist; an existing worktree for the branch is reused.
+#   git_worktree_create <branch>
+git_worktree_create() {
   git rev-parse --git-dir >/dev/null 2>&1 || {
     echo "✗ Not inside a git repository" >&2
     return 1
   }
-  local main dir="$1"
+  if (($# != 1)); then
+    echo "Usage: gwc <branch>" >&2
+    return 1
+  fi
+
+  local branch="$1"
+  if git show-ref --verify --quiet "refs/heads/$branch"; then
+    echo "• Branch '$branch' already exists; reusing it"
+  else
+    git branch "$branch" || return 1
+    echo "✓ Created branch '$branch'"
+  fi
+
+  # Never name a local 'path': in zsh it shadows the tied PATH array.
+  local main dir
+  main=$(git_worktree_main) || return 1
+  dir="$(dirname "$main")/${main##*/}-worktree-${branch//\//-}"
+
+  if git worktree list --porcelain 2>/dev/null | grep -qxF "worktree $dir"; then
+    cd "$dir" && echo "→ Worktree for '$branch' already exists; cd $dir"
+    return 0
+  fi
+  git worktree add "$dir" "$branch" || return 1
+  cd "$dir" && echo "✓ Worktree ready → $dir"
+}
+
+# Delete a worktree and its branch. Runs against the current worktree, a
+# given path, or — with no argument from the main worktree — a fzf picker:
+#   git_worktree_delete            pick a linked worktree with fzf
+#   git_worktree_delete <path>     delete the worktree at that path
+# A dirty worktree is refused. When the branch is not merged into the main
+# worktree's branch, choose: merge it (fast-forward), delete anyway, cancel.
+git_worktree_delete() {
+  git rev-parse --git-dir >/dev/null 2>&1 || {
+    echo "✗ Not inside a git repository" >&2
+    return 1
+  }
+  local main dir; dir="${1:-}"
   main=$(git_worktree_main) || return 1
   if [[ -n "$dir" ]]; then
     dir=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || {
@@ -260,18 +231,18 @@ git_worktree_finish() {
       return 1
     }
   else
-    # Inside a linked worktree? Finish it; otherwise pick one with fzf.
+    # Inside a linked worktree? Delete it; otherwise pick one with fzf.
     dir=$(git rev-parse --show-toplevel)
     if [[ "$dir" == "$main" ]]; then
       local sel list
       list=$(git worktree list | awk -v main="$main" '$1 != main')
       if [[ -z "$list" ]]; then
-        echo "No linked worktrees (create one with gwn <branch>)"
+        echo "No linked worktrees (create one with gwc <branch>)"
         return 0
       fi
       sel=$(fzf --tmux center --border-label=" git worktree " --style full \
         --preview="git -C {1} status -sb" \
-        --header="enter = finish, esc = cancel" <<<"$list") || return 0
+        --header="enter = delete, esc = cancel" <<<"$list") || return 0
       [[ -n "$sel" ]] || return 0
       dir="${sel%% *}"
     fi
@@ -284,32 +255,64 @@ git_worktree_finish() {
   local branch base
   branch=$(git -C "$dir" branch --show-current)
   if [[ -z "$branch" ]]; then
-    echo "✗ Detached HEAD in $dir; nothing to merge" >&2
+    echo "✗ Detached HEAD in $dir; no branch to delete" >&2
     return 1
   fi
   base=$(git -C "$main" branch --show-current)
   if [[ -z "$base" ]]; then
-    echo "✗ Main worktree is in detached HEAD state; cannot merge" >&2
+    echo "✗ Main worktree is in detached HEAD state; cannot compare branches" >&2
     return 1
   fi
   if [[ -n "$(git -C "$dir" status --porcelain)" ]]; then
-    echo "✗ Worktree is dirty; commit or stash first" >&2
+    echo "✗ Worktree '$branch' is dirty; commit or stash first" >&2
     return 1
   fi
 
-  if ! git -C "$main" merge --ff-only "$branch"; then
-    echo "✗ Cannot fast-forward $base to $branch; rebase the worktree branch first (worktree kept)" >&2
-    return 1
+  # Leave the directory before git removes it.
+  if [[ "$(pwd -P)" == "$dir"* ]]; then
+    cd "$main" || return 1
   fi
-  cd "$main" || return 1
+
+  local force=false
+  if git -C "$main" merge-base --is-ancestor "$branch" "$base" 2>/dev/null; then
+    echo "• Branch '$branch' is already merged into '$base'"
+  else
+    echo "! Branch '$branch' is not merged into '$base' ($(git rev-list --count "$base..$branch") unmerged commit(s) would be lost)"
+    printf '  [m] merge into %s, [d] delete anyway, [c] cancel: ' "$base"
+    local choice
+    read -r choice
+    case "$choice" in
+      m|M)
+        if ! git -C "$main" merge --ff-only "$branch"; then
+          echo "✗ Cannot fast-forward '$base' to '$branch'; rebase first (nothing deleted)" >&2
+          return 1
+        fi
+        echo "✓ Merged '$branch' into '$base'"
+        ;;
+      d|D)
+        force=true
+        echo "! Deleting unmerged branch '$branch'"
+        ;;
+      *)
+        echo "• Cancelled; worktree kept"
+        return 0
+        ;;
+    esac
+  fi
+
   git worktree remove "$dir" || return 1
-  git branch -d "$branch" &&
-    echo "→ Merged $branch into $base; removed worktree and branch"
+  if [[ "$force" == true ]]; then
+    git branch -D "$branch" || return 1
+  else
+    git branch -d "$branch" || return 1
+  fi
+  echo "✓ Removed worktree $dir"
+  echo "✓ Deleted branch '$branch'"
 }
 
 # Fuzzy find a linked worktree of the current repository and cd into it.
 # Entries show "<branch> <path>", with paths relative to the main repo's
-# root directory (e.g. ../api-worktree/feat-login); the main worktree is
+# root directory (e.g. ../api-worktree-feat-login); the main worktree is
 # excluded. Worktrees outside that directory tree show absolute paths.
 git_worktree_cd() {
   git rev-parse --git-dir >/dev/null 2>&1 || {
@@ -329,7 +332,7 @@ git_worktree_cd() {
       printf "%-28s %s\n", branch, p
     }')
   if [[ -z "$list" ]]; then
-    echo "No linked worktrees (create one with gwn <branch>)"
+    echo "No linked worktrees (create one with gwc <branch>)"
     return 0
   fi
   sel=$(fzf --tmux center --border-label=" git worktree " --style full \
