@@ -99,6 +99,12 @@ install_skills() {
     --agent opencode \
     --agent pi
 
+  skills add https://github.com/vercel-labs/agent-desktop --global --yes \
+    --skill agent-desktop \
+    --agent claude-code \
+    --agent opencode \
+    --agent pi
+
   skills add https://github.com/garrytan/gstack --global --yes \
     --skill gstack \
     --agent claude-code \
