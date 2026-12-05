@@ -70,6 +70,9 @@ alias tr='tmux rename-session -t'                                               
 alias tf='session="$(tmux list-sessions -F "#S" | fzf)" && [ -n "$session" ] && tmux attach -t "$session"' # Fuzzy find and attach to tmux session
 alias tdl='tmux_dev_layout'                                                                                # Dev layout in tmux (top bar + shell panes)
 
+# Rex
+alias rdl='rex_dev_layout' # Dev layout in Rex (top bar + shell panes)
+
 # LazyGit
 alias lg='lazygit'
 

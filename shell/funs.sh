@@ -121,6 +121,29 @@ tmux_dev_layout() {
   fi
 }
 
+# Open a dev layout in Rex: the focused pane becomes the full-width top
+# pane at a quarter of the height, below it the left pane starts the `ai`
+# command and the right pane is a plain terminal. The window is named
+# dev-<slug>, where slug is the enclosing git repository's name (the
+# current directory when outside a repo); an existing dev-<slug> window is
+# focused instead, and without a focused pane a new window is created.
+# The layout itself is built by the dev_layout
+# action in the Rex configuration (see rex/actions.lua in this repo), so
+# it also works from the Rex command palette or a key binding.
+#
+# This function is aliased as 'rdl' for convenience.
+rex_dev_layout() {
+  if ! command -v rex >/dev/null 2>&1; then
+    echo "⚠ rex not found. Run 'rdl' inside Rex.app, which puts the rex CLI on your PATH." >&2
+    return 1
+  fi
+  local root
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || root=$PWD
+  local slug="${root##*/}"
+  slug="${slug//[.:]/-}"
+  rex do dev_layout "name=dev-$slug" "dir=$PWD" >/dev/null
+}
+
 # Run a command while preventing idle sleep (wraps it in caffeinate -i)
 #
 # Usage: nosleep <command> [args...]
