@@ -62,6 +62,9 @@ install_defaults() {
   # Always show expanded save dialogs
   defaults write -g NSNavPanelExpandedStateForSaveMode -bool "true"
 
+  # Drag windows by holding anywhere in them and moving the pointer.
+  defaults write -g NSWindowShouldDragOnGesture -bool "true"
+
   # Set the format of Menu Bar digital clock to "EEE d MMM HH:mm:ss".
   defaults write com.apple.menuextra.clock "DateFormat" -string "\"EEE d MMM HH:mm:ss\""
 
