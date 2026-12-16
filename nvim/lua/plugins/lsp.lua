@@ -6,27 +6,8 @@ return {
       'mason-org/mason.nvim',
       'mason-org/mason-lspconfig.nvim',
       'b0o/schemastore.nvim',
-      {
-        'SmiteshP/nvim-navbuddy',
-        dependencies = {
-          'SmiteshP/nvim-navic',
-          'MunifTanjim/nui.nvim',
-        },
-        config = function()
-          local navbuddy = require('nvim-navbuddy')
-
-          navbuddy.setup({})
-
-          -- Mappings.
-          local opts = { noremap = true, silent = true }
-
-          vim.keymap.set('n', '<leader>nb', navbuddy.open, opts)
-        end,
-      },
     },
     config = function()
-      local navic = require('nvim-navic')
-      local navbuddy = require('nvim-navbuddy')
       local schemas = require('schemastore').json.schemas()
 
       vim.diagnostic.config({
@@ -48,12 +29,6 @@ return {
       end
 
       local on_attach = function(client, bufnr)
-        -- Set up navbar.
-        if client.server_capabilities.documentSymbolProvider then
-          navic.attach(client, bufnr)
-          navbuddy.attach(client, bufnr)
-        end
-
         -- Enable the inlay hints by default.
         if client.server_capabilities.inlayHintProvider then
           vim.lsp.inlay_hint.enable(true, {
@@ -81,6 +56,14 @@ return {
             },
           },
         },
+      })
+
+      -- Language server for Markdown.
+      -- https://github.com/artempyanykh/marksman
+      vim.lsp.config('marksman', {
+        filetypes = { 'markdown' },
+        capabilities = capabilities,
+        on_attach = on_attach,
       })
 
       -- Official language server for Go.
@@ -139,13 +122,6 @@ return {
         on_attach = on_attach,
       })
 
-      -- https://github.com/neovim/nvim-lspconfig/blob/master/doc/configs.md#vue_ls
-      vim.lsp.config('vue_ls', {
-        filetypes = { 'vue' },
-        capabilities = capabilities,
-        on_attach = on_attach,
-      })
-
       -- https://github.com/neovim/nvim-lspconfig/blob/master/doc/configs.md#vtsls
       vim.lsp.config('vtsls', {
         filetypes = {
@@ -158,11 +134,6 @@ return {
         },
         capabilities = capabilities,
         on_attach = function(client, bufnr)
-          if client.server_capabilities.documentSymbolProvider then
-            navic.attach(client, bufnr)
-            navbuddy.attach(client, bufnr)
-          end
-
           -- Enable the inlay hints by default.
           if client.server_capabilities.inlayHintProvider then
             vim.lsp.inlay_hint.enable(true, {
@@ -171,7 +142,7 @@ return {
           end
 
           -- https://github.com/yioneko/vtsls#move-to-file-refactor
-          client.commands['_typescript.moveToFileRefactoring'] = function(command, ctx)
+          client.commands['_typescript.moveToFileRefactoring'] = function(command, _ctx)
             ---@type string, string, lsp.Range
             local action, uri, range = unpack(command.arguments)
 
@@ -252,27 +223,27 @@ return {
       })
 
       -- Mappings.
-      local opts = { noremap = true, silent = true }
+      local map_opts = { noremap = true, silent = true }
 
       -- See `:help vim.diagnostic.*` for documentation on any of the below functions
       vim.keymap.set(
         'n',
         '<space>e',
         vim.diagnostic.open_float,
-        vim.tbl_extend('force', opts, { desc = 'Show diagnostic float' })
+        vim.tbl_extend('force', map_opts, { desc = 'Show diagnostic float' })
       )
       vim.keymap.set(
         'n',
         '<space>q',
         vim.diagnostic.setloclist,
-        vim.tbl_extend('force', opts, { desc = 'Set diagnostic loclist' })
+        vim.tbl_extend('force', map_opts, { desc = 'Set diagnostic loclist' })
       )
       vim.keymap.set('n', '[d', function()
         vim.diagnostic.jump({ count = -1, float = true })
-      end, vim.tbl_extend('force', opts, { desc = 'Previous diagnostic' }))
+      end, vim.tbl_extend('force', map_opts, { desc = 'Previous diagnostic' }))
       vim.keymap.set('n', ']d', function()
         vim.diagnostic.jump({ count = 1, float = true })
-      end, vim.tbl_extend('force', opts, { desc = 'Next diagnostic' }))
+      end, vim.tbl_extend('force', map_opts, { desc = 'Next diagnostic' }))
 
       -- Use LspAttach autocommand to only map the following keys
       -- after the language server attaches to the current buffer
@@ -391,22 +362,6 @@ return {
               },
             })
           end, vim.tbl_extend('force', opts, { desc = 'Code action (filtered)' }))
-
-          local client = vim.lsp.get_client_by_id(args.data.client_id)
-          if client and client.server_capabilities.documentHighlightProvider then
-            local highlight_augroup =
-              vim.api.nvim_create_augroup('LspDocumentHighlight', { clear = false })
-            vim.api.nvim_create_autocmd({ 'CursorHold', 'CursorHoldI' }, {
-              group = highlight_augroup,
-              buffer = buffer,
-              callback = vim.lsp.buf.document_highlight,
-            })
-            vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI' }, {
-              group = highlight_augroup,
-              buffer = buffer,
-              callback = vim.lsp.buf.clear_references,
-            })
-          end
         end,
       })
     end,
@@ -431,9 +386,9 @@ return {
       -- Run `Mason` command to get All available LSP servers.
       ensure_installed = {
         'harper_ls', -- The slim, clean language checker for developers.
+        'marksman', -- Markdown language server.
         'gopls', -- Google's lsp server for golang.
         'vtsls', -- LSP wrapper around the TypeScript extension bundled with VSCode.
-        'vue_ls',
         'jsonls',
         'bashls',
         'rust_analyzer', -- LSP server for Rust.

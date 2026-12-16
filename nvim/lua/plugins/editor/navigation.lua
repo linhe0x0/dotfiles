@@ -15,7 +15,7 @@ return {
         '<leader>tt',
         function()
           local line = vim.fn.line('.')
-          local col = vim.fn.line('.')
+          local col = vim.fn.col('.')
           local buf = vim.api.nvim_get_current_buf()
 
           vim.cmd.wq()

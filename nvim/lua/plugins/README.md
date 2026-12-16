@@ -7,35 +7,29 @@ This configuration follows a **hybrid strategy** combining functional grouping w
 ```
 lua/plugins/
 ├── coding/              # Code editing and completion
-│   ├── ai.lua          # Copilot + Sidekick
-│   ├── completion.lua  # nvim-cmp + sources
-│   ├── editing.lua     # mini.nvim, todo-comments, autotag
-│   ├── formatting.lua  # conform.nvim
-│   ├── linting.lua     # nvim-lint
-│   └── snippets.lua    # LuaSnip + friendly-snippets
-│
+│   ├── ai.lua          # copilot.lua inline suggestions
+│   ├── completion.lua  # blink.cmp
+│   ├── editing.lua     # mini.nvim
+│   └── formatting.lua  # conform.nvim
 ├── editor/              # Editor enhancements
 │   ├── diagnostics.lua # trouble.nvim
 │   ├── filetree.lua    # neo-tree + window-picker
-│   ├── navigation.lua  # flash, illuminate, which-key
-│   ├── telescope.lua   # telescope + file-browser
-│   ├── tools.lua       # inc-rename, easy-align
-│   └── treesitter.lua  # treesitter + textobjects + context
-│
-├── ui/                  # User interface
-│   ├── breadcrumbs.lua # barbecue + navic
-│   ├── bufferline.lua  # bufferline
-│   ├── indent.lua      # indent-blankline
-│   ├── misc.lua        # nui, devicons, dressing
-│   ├── notify.lua      # noice + nvim-notify
-│   └── statusline.lua  # lualine
-│
+│   ├── fzf.lua         # fzf-lua
+│   ├── markdown.lua    # render-markdown.nvim
+│   ├── navigation.lua  # which-key, flash, vim-illuminate
+│   ├── tools.lua       # vim-easy-align
+│   └── treesitter.lua  # treesitter + treesitter-context
 ├── tools/               # Utility tools
 │   ├── git.lua         # gitsigns + diffview
-│   └── misc.lua        # snacks.nvim
-│
-├── colorscheme.lua      # Color scheme
-└── lsp.lua              # LSP configuration
+│   └── misc.lua        # snacks.nvim (indent, scope, input, terminal)
+├── ui/                  # User interface
+│   ├── bufferline.lua  # bufferline
+│   ├── misc.lua        # nui.nvim, nvim-web-devicons
+│   ├── notify.lua      # noice + nvim-notify
+│   └── statusline.lua  # lualine
+├── colorscheme.lua      # solarized-osaka
+├── init.lua             # Spec imports
+└── lsp.lua              # LSP configuration (lspconfig, mason, harper, gopls, vtsls, ...)
 ```
 
 ## Organization Principles
@@ -51,21 +45,3 @@ Plugins are grouped by functionality in subdirectories:
 - **editor/**: Editor enhancement features like navigation, search, diagnostics
 - **ui/**: User interface components (statusline, bufferline, notifications)
 - **tools/**: Utility tools like git integration
-
-## Benefits
-
-1. **Clear separation of concerns** - Each category has its own directory
-2. **Easy navigation** - Related plugins are grouped together
-3. **Maintainable** - No single file is too large (previously 652 lines → now ~100-200 lines per file)
-4. **Scalable** - Easy to add new plugins to the appropriate category
-5. **Fast lookup** - Know exactly where to find a specific feature
-
-## Migration Notes
-
-Previous structure had 6 files with some very large files:
-- `editor.lua` (652 lines) → split into 6 files
-- `coding.lua` (470 lines) → split into 6 files
-- `ui.lua` (354 lines) → split into 6 files
-- `tools.lua` (30 lines) → split into 2 files
-
-Current structure: **22 files** organized in **4 subdirectories** + 2 root-level files

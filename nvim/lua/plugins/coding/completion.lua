@@ -3,19 +3,6 @@ return {
     'saghen/blink.cmp',
     event = { 'InsertEnter', 'CmdlineEnter' },
     version = '1.*',
-    dependencies = {
-      {
-        'L3MON4D3/LuaSnip',
-        version = '2.*',
-        dependencies = { 'rafamadriz/friendly-snippets' },
-        opts = {
-          delete_check_events = 'TextChanged',
-        },
-        config = function()
-          require('luasnip.loaders.from_vscode').lazy_load()
-        end,
-      },
-    },
     opts = {
       keymap = {
         preset = 'default',
@@ -25,11 +12,6 @@ return {
         ['<CR>'] = { 'accept', 'fallback' },
         ['<Tab>'] = {
           function(cmp)
-            local sidekick = require('sidekick')
-            if sidekick.nes_jump_or_apply() then
-              return true
-            end
-
             local copilot = require('copilot.suggestion')
             if copilot.is_visible() then
               copilot.accept()
@@ -46,11 +28,6 @@ return {
                   end
                 end
               end
-            end
-
-            local luasnip = require('luasnip')
-            if luasnip.in_snippet() then
-              return cmp.accept()
             end
 
             return cmp.select_and_accept()
@@ -135,9 +112,6 @@ return {
         window = {
           border = 'rounded',
         },
-      },
-      snippets = {
-        preset = 'luasnip',
       },
     },
     opts_extend = { 'sources.default', 'sources.providers' },
