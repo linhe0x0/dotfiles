@@ -65,6 +65,9 @@ install_defaults() {
   # Set the format of Menu Bar digital clock to "EEE d MMM HH:mm:ss".
   defaults write com.apple.menuextra.clock "DateFormat" -string "\"EEE d MMM HH:mm:ss\""
 
+  # Show menu items on hover in the Menu Bar.
+  defaults write -g MenuBarShowMenuItemsOnHover -bool "true"
+
   # Dragging with three finger drag.
   defaults write com.apple.AppleMultitouchTrackpad "TrackpadThreeFingerDrag" -bool "true"
 
