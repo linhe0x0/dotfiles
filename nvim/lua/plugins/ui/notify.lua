@@ -44,6 +44,14 @@ return {
   {
     'rcarriga/nvim-notify',
     event = 'VeryLazy',
+    init = function()
+      -- Early notifications (e.g. copilot.lua server download) would hit the
+      -- message area and trigger a hit-enter prompt on the first keypress.
+      vim.notify = function(msg, level, opts)
+        vim.notify = require('notify')
+        vim.notify(msg, level, opts)
+      end
+    end,
     keys = {
       {
         '<leader>un',
